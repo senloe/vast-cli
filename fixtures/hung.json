@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "scanner_version": "fixture",
+  "host_id": "host-40",
+  "hostname": "host-40",
+  "host_ips": [
+    "10.0.3.40"
+  ],
+  "taken_at": "2026-12-17T10:04:00Z",
+  "commands": {
+    "nvidia-smi": {
+      "exit_code": null,
+      "stdout": "",
+      "stderr": "",
+      "timed_out": true
+    }
+  }
+}

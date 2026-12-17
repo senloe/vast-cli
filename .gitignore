@@ -18,3 +18,5 @@ __pycache__/
 *.log
 *.sqlite
 .DS_Store
+
+vasthost-reports/
