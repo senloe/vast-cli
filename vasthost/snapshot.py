@@ -100,7 +100,8 @@ def parse_snapshot(data: object) -> Snapshot:
             raise SnapshotError(f"invalid host IP {ip!r}") from None
     taken_at = _require(data, "taken_at", str)
     try:
-        datetime.fromisoformat(taken_at.replace("Z", "+00:00"))
+        # The replace() is needed: Python < 3.11 (Ubuntu 22.04 has 3.10) rejects "Z".
+        datetime.fromisoformat(taken_at.replace("Z", "+00:00"))  # noqa: FURB162
     except ValueError:
         raise SnapshotError("taken_at must be an ISO-8601 timestamp") from None
     raw_cmds = _require(data, "commands", dict)

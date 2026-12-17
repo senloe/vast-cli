@@ -1,26 +1,22 @@
 #!/usr/bin/env bash
 # One command that says whether the project is healthy: compile, lint, types, tests.
-# Stack: Python 3 stdlib only. ruff and mypy run if installed and are reported as
-# skipped if not, so a skipped check is never silent.
+# Stack: Python 3.10+ stdlib only. Lint and type tools are dev-only and REQUIRED:
+#   python3 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
 set -euo pipefail
 cd "$(dirname "$0")"
 
-python3 -m compileall -q vasthost tests
-
-skipped=""
+bin=""
+[ -d .venv/bin ] && bin=".venv/bin/"
 for tool in ruff mypy; do
-  if ! command -v "$tool" >/dev/null 2>&1; then
-    echo "check.sh: SKIPPED $tool (not installed)" >&2
-    skipped="$skipped $tool"
+  if ! command -v "${bin}${tool}" >/dev/null 2>&1; then
+    echo "check.sh: $tool not found. Run: python3 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt" >&2
+    exit 1
   fi
 done
-if command -v ruff >/dev/null 2>&1; then ruff check .; fi
-if command -v mypy >/dev/null 2>&1; then mypy vasthost; fi
 
+python3 -m compileall -q vasthost tests
+"${bin}ruff" check .
+"${bin}mypy" vasthost
 python3 -m unittest discover -s tests -t . -q
 
-if [ -n "$skipped" ]; then
-  echo "Checks passed, but SKIPPED:$skipped (compile and tests only)"
-else
-  echo "All checks passed"
-fi
+echo "All checks passed"

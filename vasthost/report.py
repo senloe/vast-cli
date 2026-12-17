@@ -76,8 +76,8 @@ def dir_is_open(path: str) -> bool:
 
 def render_report(report: dict) -> str:
     snap = report["snapshot"]
-    lines = [f"Host {snap['host_id']}  ({', '.join(snap['host_ips']) or 'no IPs'})  "
-             f"scanned {snap['taken_at']}",
+    lines = [(f"Host {snap['host_id']}  ({', '.join(snap['host_ips']) or 'no IPs'})  "
+              f"scanned {snap['taken_at']}"),
              f"Overall: {report['status'].upper()}", ""]
     for raw in report["findings"]:
         f = finding_from_dict(raw)

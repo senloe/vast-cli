@@ -4,6 +4,7 @@ vasthost: Python 3 (stdlib only) scanner + central server that diagnoses Vast.ai
 
 # Commands
 
+- Setup (once): `python3 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt`
 - Check everything: `./check.sh` (lint, types, tests)
 - Run the app: `python3 -m vasthost scan --snapshot fixtures/dead_driver.json` (then `python3 -m vasthost show <report>`)
 

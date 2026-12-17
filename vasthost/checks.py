@@ -60,8 +60,8 @@ def driver_visible(snap: Snapshot) -> Finding:
             cause="The kernel driver is not loaded or is mismatched with the userspace "
                   "libraries, often after a kernel or OS update.",
             fix=["dkms status", "sudo dmesg | grep -iE 'nvrm|nvidia'",
-                 "# If the module is missing for the running kernel, reinstall the driver "
-                 "package for your distro, then reboot.", RENTAL_NOTE],
+                 ("# If the module is missing for the running kernel, reinstall the driver "
+                  "package for your distro, then reboot."), RENTAL_NOTE],
             note=note,
         )
     if not GPU_ROW_RE.search(r.stdout):
