@@ -1,29 +1,20 @@
 #!/usr/bin/env bash
-# One command that says whether the project is healthy.
-# Detects Node and Python projects in this folder. Edit it for other stacks.
+# One command that says whether the project is healthy: compile, lint, types, tests.
+# Stack: Python 3 stdlib only. ruff and mypy run if installed and are reported as
+# skipped if not, so a skipped check is never silent.
 set -euo pipefail
 cd "$(dirname "$0")"
 
-found=0
+python3 -m compileall -q vasthost tests
 
-if [ -f package.json ]; then
-  found=1
-  npm run lint --if-present
-  npm run typecheck --if-present
-  npm test
-fi
+for tool in ruff mypy; do
+  if ! command -v "$tool" >/dev/null 2>&1; then
+    echo "check.sh: SKIPPED $tool (not installed)" >&2
+  fi
+done
+if command -v ruff >/dev/null 2>&1; then ruff check .; fi
+if command -v mypy >/dev/null 2>&1; then mypy vasthost; fi
 
-if [ -f pyproject.toml ]; then
-  found=1
-  # Needs all three as dev dependencies: uv add --dev ruff mypy pytest
-  uv run ruff check .
-  uv run mypy .
-  uv run pytest -q
-fi
-
-if [ "$found" -eq 0 ]; then
-  echo "check.sh: no package.json or pyproject.toml here, so nothing was checked" >&2
-  exit 1
-fi
+python3 -m unittest discover -s tests -t . -q
 
 echo "All checks passed"

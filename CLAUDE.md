@@ -1,11 +1,11 @@
 # Project
 
-<!-- One line: what this is and who uses it. -->
+vasthost: Python 3 (stdlib only) scanner + central server that diagnoses Vast.ai host machines. See SPEC.md.
 
 # Commands
 
 - Check everything: `./check.sh` (lint, types, tests)
-- Run the app: <!-- fill in once the stack is chosen -->
+- Run the app: `python3 -m vasthost scan --snapshot fixtures/dead_driver.json` (then `python3 -m vasthost show <report>`)
 
 # How we work
 

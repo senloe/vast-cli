@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "scanner_version": "fixture",
+  "host_id": "host-17",
+  "hostname": "host-17",
+  "host_ips": [
+    "10.0.3.17"
+  ],
+  "taken_at": "2026-12-17T10:02:00Z",
+  "commands": {
+    "nvidia-smi": {
+      "exit_code": 9,
+      "stdout": "",
+      "stderr": "NVIDIA-SMI has failed because it couldn't communicate with the NVIDIA driver. Make sure that the latest NVIDIA driver is installed and running."
+    }
+  }
+}
