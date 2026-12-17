@@ -3,10 +3,19 @@
 import argparse
 import sys
 
-from .report import build_report, dir_is_open, load_report, render_report, save_report
-from .snapshot import SnapshotError, load_snapshot
+from .report import (
+    build_report,
+    dir_is_open,
+    load_report,
+    render_report,
+    safe_text,
+    save_report,
+)
+from .snapshot import load_snapshot
 
 DEFAULT_OUT = "vasthost-reports"
+# Exit codes: 0 pass/warn, 1 error, 2 usage/not implemented, 3 any fail, 4 unknown only.
+EXIT_BY_STATUS = {"pass": 0, "warn": 0, "unknown": 4, "fail": 3}
 
 
 def cmd_scan(args: argparse.Namespace) -> int:
@@ -26,7 +35,7 @@ def cmd_scan(args: argparse.Namespace) -> int:
     if dir_is_open(args.out):
         print(f"warning: {args.out} is readable by other users; reports can contain "
               f"sensitive output. Run: chmod 700 {args.out}", file=sys.stderr)
-    return 0
+    return EXIT_BY_STATUS[report["status"]]
 
 
 def cmd_show(args: argparse.Namespace) -> int:
@@ -47,6 +56,7 @@ def main(argv: list[str] | None = None) -> int:
     args = p.parse_args(argv)
     try:
         return args.func(args)
-    except (SnapshotError, OSError, UnicodeDecodeError) as e:
-        print(f"error: {getattr(e, 'strerror', None) or e}", file=sys.stderr)
+    except (ValueError, OSError, RecursionError) as e:
+        # ValueError covers SnapshotError, bad JSON, bad encodings and over-long ints.
+        print(f"error: {safe_text(getattr(e, 'strerror', None) or e)}", file=sys.stderr)
         return 1

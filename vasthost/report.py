@@ -2,10 +2,23 @@
 
 import json
 import os
+import re
 import uuid
 
 from .checks import RANK, Finding, overall_status, run_checks
 from .snapshot import Snapshot, SnapshotError, parse_snapshot
+
+_UNSAFE = re.compile(r"[\x00-\x1f\x7f-\x9f\ud800-\udfff]")
+
+
+def safe_text(value: object) -> str:
+    """Make untrusted text safe to print: control characters (terminal escapes)
+    and lone surrogates become visible \\xNN / \\uNNNN sequences."""
+    def esc(m: re.Match[str]) -> str:
+        c = ord(m.group())
+        return f"\\x{c:02x}" if c < 0x100 else f"\\u{c:04x}"
+    return _UNSAFE.sub(esc, str(value))
+
 
 ICON = {"pass": "PASS", "warn": "WARN", "fail": "FAIL", "unknown": "????"}
 
@@ -76,17 +89,18 @@ def dir_is_open(path: str) -> bool:
 
 def render_report(report: dict) -> str:
     snap = report["snapshot"]
-    lines = [(f"Host {snap['host_id']}  ({', '.join(snap['host_ips']) or 'no IPs'})  "
-              f"scanned {snap['taken_at']}"),
+    ips = ", ".join(safe_text(i) for i in snap["host_ips"]) or "no IPs"
+    lines = [(f"Host {safe_text(snap['host_id'])}  ({ips})  "
+              f"scanned {safe_text(snap['taken_at'])}"),
              f"Overall: {report['status'].upper()}", ""]
     for raw in report["findings"]:
         f = finding_from_dict(raw)
-        lines.append(f"[{ICON[f.status]}] {f.check_id}: {f.title}")
+        lines.append(f"[{ICON[f.status]}] {safe_text(f.check_id)}: {safe_text(f.title)}")
         if f.status != "pass":
             if f.cause:
-                lines.append(f"       cause: {f.cause}")
+                lines.append(f"       cause: {safe_text(f.cause)}")
             for step in f.fix:
-                lines.append(f"       fix:   {step}")
+                lines.append(f"       fix:   {safe_text(step)}")
         if f.note:
-            lines.append(f"       note:  {f.note}")
+            lines.append(f"       note:  {safe_text(f.note)}")
     return "\n".join(lines)
