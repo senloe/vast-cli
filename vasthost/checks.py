@@ -46,9 +46,15 @@ def driver_visible(snap: Snapshot) -> Finding:
                   "the driver is stuck.",
             fix=["sudo dmesg | grep -iE 'nvrm|xid'", RENTAL_NOTE], note=note,
         )
+    if r.exit_code is None:
+        return Finding(
+            cid, UNKNOWN, "nvidia-smi result incomplete",
+            cause="The snapshot has no exit code for nvidia-smi and no error or "
+                  "timeout, so the result cannot be judged.",
+            fix=["Re-run the scan."], note=note,
+        )
     text = f"{r.stdout}\n{r.stderr}".lower()
-    if r.exit_code != 0 or "couldn't communicate with the nvidia driver" in text \
-            or "has failed" in text:
+    if r.exit_code != 0 or "couldn't communicate with the nvidia driver" in text:
         return Finding(
             cid, FAIL, "NVIDIA driver not responding",
             cause="The kernel driver is not loaded or is mismatched with the userspace "

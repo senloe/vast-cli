@@ -58,9 +58,24 @@ class Snapshot:
 def _require(d: dict, key: str, typ: type):
     if key not in d:
         raise SnapshotError(f"missing field '{key}'")
-    if not isinstance(d[key], typ):
+    if not isinstance(d[key], typ) or (typ is int and isinstance(d[key], bool)):
         raise SnapshotError(f"field '{key}' must be {typ.__name__}")
     return d[key]
+
+
+def _parse_command(name: str, c: dict) -> CommandResult:
+    code, error = c.get("exit_code"), c.get("error")
+    if code is not None and (not isinstance(code, int) or isinstance(code, bool)):
+        raise SnapshotError(f"command '{name}': exit_code must be an integer or null")
+    if error is not None and not isinstance(error, str):
+        raise SnapshotError(f"command '{name}': error must be a string or null")
+    for key in ("stdout", "stderr"):
+        if not isinstance(c.get(key, ""), str):
+            raise SnapshotError(f"command '{name}': {key} must be a string")
+    timed_out = c.get("timed_out", False)
+    if not isinstance(timed_out, bool):
+        raise SnapshotError(f"command '{name}': timed_out must be true or false")
+    return CommandResult(code, c.get("stdout", ""), c.get("stderr", ""), error, timed_out)
 
 
 def parse_snapshot(data: object) -> Snapshot:
@@ -77,6 +92,8 @@ def parse_snapshot(data: object) -> Snapshot:
         raise SnapshotError("host_id must match [A-Za-z0-9._-]{1,64}")
     ips = _require(data, "host_ips", list)
     for ip in ips:
+        if not isinstance(ip, str):
+            raise SnapshotError(f"invalid host IP {ip!r}")
         try:
             ipaddress.ip_address(ip)
         except ValueError:
@@ -91,13 +108,7 @@ def parse_snapshot(data: object) -> Snapshot:
     for name, c in raw_cmds.items():
         if not isinstance(c, dict):
             raise SnapshotError(f"command '{name}' must be an object")
-        commands[name] = CommandResult(
-            exit_code=c.get("exit_code"),
-            stdout=str(c.get("stdout", "")),
-            stderr=str(c.get("stderr", "")),
-            error=c.get("error"),
-            timed_out=bool(c.get("timed_out", False)),
-        )
+        commands[name] = _parse_command(name, c)
     return Snapshot(
         schema_version=version,
         scanner_version=str(data.get("scanner_version", "unknown")),

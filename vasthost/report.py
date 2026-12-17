@@ -4,7 +4,7 @@ import json
 import os
 import uuid
 
-from .checks import Finding, overall_status, run_checks
+from .checks import RANK, Finding, overall_status, run_checks
 from .snapshot import Snapshot, SnapshotError, parse_snapshot
 
 ICON = {"pass": "PASS", "warn": "WARN", "fail": "FAIL", "unknown": "????"}
@@ -45,7 +45,33 @@ def load_report(path: str) -> dict:
     if not isinstance(data, dict) or "snapshot" not in data or "findings" not in data:
         raise SnapshotError(f"{path} is not a vasthost report")
     parse_snapshot(data["snapshot"])  # validate
+    if data.get("status") not in RANK:
+        raise SnapshotError(f"{path}: bad or missing report status")
+    if not isinstance(data["findings"], list):
+        raise SnapshotError(f"{path}: findings must be a list")
+    for raw in data["findings"]:
+        finding_from_dict(raw, path)
     return data
+
+
+def finding_from_dict(raw: object, where: str = "report") -> Finding:
+    """Build a Finding from untrusted data; unknown extra keys are ignored."""
+    if not isinstance(raw, dict):
+        raise SnapshotError(f"{where}: each finding must be an object")
+    if raw.get("status") not in RANK:
+        raise SnapshotError(f"{where}: finding has bad status {raw.get('status')!r}")
+    if not isinstance(raw.get("check_id"), str) or not isinstance(raw.get("title"), str):
+        raise SnapshotError(f"{where}: finding needs string check_id and title")
+    fix = raw.get("fix", [])
+    if not isinstance(fix, list) or not all(isinstance(x, str) for x in fix):
+        raise SnapshotError(f"{where}: finding fix must be a list of strings")
+    return Finding(raw["check_id"], raw["status"], raw["title"],
+                   str(raw.get("cause", "")), fix, str(raw.get("note", "")))
+
+
+def dir_is_open(path: str) -> bool:
+    """True if group or others can access the directory."""
+    return bool(os.stat(path).st_mode & 0o077)
 
 
 def render_report(report: dict) -> str:
@@ -54,7 +80,7 @@ def render_report(report: dict) -> str:
              f"scanned {snap['taken_at']}",
              f"Overall: {report['status'].upper()}", ""]
     for raw in report["findings"]:
-        f = Finding(**raw)
+        f = finding_from_dict(raw)
         lines.append(f"[{ICON[f.status]}] {f.check_id}: {f.title}")
         if f.status != "pass":
             if f.cause:

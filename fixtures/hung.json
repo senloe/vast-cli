@@ -4,9 +4,9 @@
   "host_id": "host-40",
   "hostname": "host-40",
   "host_ips": [
-    "10.0.3.17"
+    "10.0.3.40"
   ],
-  "taken_at": "2026-12-17T10:02:00Z",
+  "taken_at": "2026-12-17T10:04:00Z",
   "commands": {
     "nvidia-smi": {
       "exit_code": null,

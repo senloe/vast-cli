@@ -41,6 +41,23 @@ class DriverVisible(unittest.TestCase):
         self.assertEqual(run_checks(snap)[0].status, UNKNOWN)
 
 
+class CheckLogic(unittest.TestCase):
+    def test_has_failed_text_with_exit_zero_does_not_fail(self):
+        snap = load("healthy")
+        snap.commands["nvidia-smi"].stderr = "warning: a helper has failed, ignoring"
+        self.assertEqual(driver_visible(snap).status, PASS)
+
+    def test_null_exit_code_is_unknown_not_dead_driver(self):
+        snap = load("healthy")
+        snap.commands["nvidia-smi"].exit_code = None
+        self.assertEqual(driver_visible(snap).status, UNKNOWN)
+
+    def test_driver_message_fails_even_with_exit_zero(self):
+        snap = load("healthy")
+        snap.commands["nvidia-smi"].stderr = "couldn't communicate with the NVIDIA driver"
+        self.assertEqual(driver_visible(snap).status, FAIL)
+
+
 class SnapshotValidation(unittest.TestCase):
     def good(self):
         return json.loads((FIX / "healthy.json").read_text())
@@ -65,6 +82,18 @@ class SnapshotValidation(unittest.TestCase):
         for bad in (d, [], "x"):
             with self.assertRaises(SnapshotError):
                 parse_snapshot(bad)
+
+    def test_rejects_wrong_types(self):
+        cases = [("schema_version", True), ("host_ips", [16909060])]
+        for key, val in cases:
+            d = copy.deepcopy(self.good()); d[key] = val
+            with self.assertRaises(SnapshotError, msg=key):
+                parse_snapshot(d)
+        for field, val in [("exit_code", "0"), ("exit_code", True), ("stdout", None),
+                           ("error", 5), ("timed_out", "yes")]:
+            d = copy.deepcopy(self.good()); d["commands"]["nvidia-smi"][field] = val
+            with self.assertRaises(SnapshotError, msg=field):
+                parse_snapshot(d)
 
     def test_ignores_unknown_extra_fields(self):
         d = self.good(); d["future_field"] = 1

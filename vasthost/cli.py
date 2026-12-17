@@ -3,7 +3,7 @@
 import argparse
 import sys
 
-from .report import build_report, load_report, render_report, save_report
+from .report import build_report, dir_is_open, load_report, render_report, save_report
 from .snapshot import SnapshotError, load_snapshot
 
 DEFAULT_OUT = "vasthost-reports"
@@ -17,8 +17,15 @@ def cmd_scan(args: argparse.Namespace) -> int:
     snap = load_snapshot(args.snapshot)
     report = build_report(snap)
     print(render_report(report))
-    path = save_report(report, args.out, snap)
+    try:
+        path = save_report(report, args.out, snap)
+    except OSError as e:
+        print(f"\nerror: report NOT saved: {e.strerror or e}", file=sys.stderr)
+        return 1
     print(f"\nReport saved to {path}")
+    if dir_is_open(args.out):
+        print(f"warning: {args.out} is readable by other users; reports can contain "
+              f"sensitive output. Run: chmod 700 {args.out}", file=sys.stderr)
     return 0
 
 
@@ -40,6 +47,6 @@ def main(argv: list[str] | None = None) -> int:
     args = p.parse_args(argv)
     try:
         return args.func(args)
-    except SnapshotError as e:
-        print(f"error: {e}", file=sys.stderr)
+    except (SnapshotError, OSError, UnicodeDecodeError) as e:
+        print(f"error: {getattr(e, 'strerror', None) or e}", file=sys.stderr)
         return 1

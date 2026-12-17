@@ -64,6 +64,46 @@ class ScanAndShow(unittest.TestCase):
         self.assertEqual(code, 2)
         self.assertIn("not implemented", err)
 
+    def test_show_survives_odd_reports(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            rpt = os.path.join(tmp, "r")
+            code, _, _ = run("scan", "--snapshot", str(FIX / "dead_driver.json"), "--out", rpt)
+            path = os.path.join(rpt, os.listdir(rpt)[0])
+            with open(path) as f:
+                data = json.load(f)
+            data["findings"][0]["future_field"] = 1  # newer scanner adds a key
+            ok = os.path.join(tmp, "ok.json"); Path(ok).write_text(json.dumps(data))
+            self.assertEqual(run("show", ok)[0], 0)
+            for mutate in (lambda d: d["findings"][0].update(status="error"),
+                           lambda d: d.pop("status"),
+                           lambda d: d.update(findings="x")):
+                bad = json.loads(json.dumps(data)); mutate(bad)
+                p = os.path.join(tmp, "bad.json"); Path(p).write_text(json.dumps(bad))
+                code, _, err = run("show", p)
+                self.assertEqual(code, 1)
+                self.assertTrue(err.startswith("error:"))
+
+    def test_io_errors_are_clean_and_unsaved_report_is_not_claimed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            code, _, err = run("scan", "--snapshot", tmp, "--out", tmp)  # a directory
+            self.assertEqual(code, 1)
+            self.assertIn("error:", err)
+            blocker = os.path.join(tmp, "file"); Path(blocker).write_text("x")
+            code, out, err = run("scan", "--snapshot", str(FIX / "healthy.json"),
+                                 "--out", os.path.join(blocker, "sub"))
+            self.assertEqual(code, 1)
+            self.assertIn("NOT saved", err)
+            self.assertNotIn("Report saved", out)
+            binary = os.path.join(tmp, "bin.json"); Path(binary).write_bytes(b"\xff\xfe\x00")
+            self.assertEqual(run("scan", "--snapshot", binary, "--out", tmp)[0], 1)
+
+    def test_open_output_dir_triggers_warning(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            os.chmod(tmp, 0o755)
+            code, _, err = run("scan", "--snapshot", str(FIX / "healthy.json"), "--out", tmp)
+            self.assertEqual(code, 0)
+            self.assertIn("readable by other users", err)
+
     def test_show_rejects_non_report(self):
         code, _, err = run("show", str(FIX / "healthy.json"))
         self.assertEqual(code, 1)

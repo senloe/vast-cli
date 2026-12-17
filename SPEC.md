@@ -13,7 +13,7 @@ A root scanner on each host checks it locally, explains what's wrong with copy-p
 4. The operator reads `GET /api/hosts` and `GET /api/hosts/<id>` (token required). A dashboard comes later.
 
 ## Must have
-1. **Snapshot + analyzer.** Checks are pure functions over a versioned snapshot. Statuses: pass / warn / fail / `unknown` (couldn't look). Check: dead-driver fixture gives `fail` with cause and fix; healthy passes; unreadable dmesg gives `unknown`, never `pass`.
+1. **Snapshot + analyzer.** Checks are pure functions over a versioned snapshot. Statuses: pass / warn / fail / `unknown` (couldn't look). Check: dead-driver fixture gives `fail` with cause and fix; healthy passes; an unreadable `nvidia-smi` gives `unknown`, never `pass` (the dmesg case arrives with slice 3's Xid check).
 2. **Scan CLI + local report.** `scan [--snapshot file] [--out DIR]` prints and saves a report (snapshot + findings + host IPs), mode 0600. `show` reads it. Check: output matches the fixture; the saved file has mode 0600.
 3. **Server ingest + queue + read API.** `POST /api/snapshots` validates, queues, returns 202; a worker analyzes at ingest. `GET /api/hosts` lists status, IPs, last_seen, silent flag. Check: two posted fixtures appear; bad or missing token gives 401 (GET too); bad, oversized or unknown-version input gives 400; a crashing job is marked failed and the next job still runs.
 4. **Delivery.** `scan --server`, outbox retry, `upload`. Check: server down, so the report is saved to the outbox, exit non-zero; after restart the next scan delivers it; an uploaded report shows the host's own IP, not the uploader's.
