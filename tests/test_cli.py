@@ -25,7 +25,7 @@ class ScanAndShow(unittest.TestCase):
             out_dir = os.path.join(tmp, "reports")
             code, out, _ = run("scan", "--snapshot", str(FIX / "dead_driver.json"),
                                "--out", out_dir)
-            self.assertEqual(code, 0)
+            self.assertEqual(code, 3)  # any fail finding
             self.assertIn("FAIL", out)
             self.assertIn("NVIDIA driver not responding", out)
             files = os.listdir(out_dir)
@@ -47,6 +47,14 @@ class ScanAndShow(unittest.TestCase):
             self.assertEqual(code, 0)
             self.assertIn("Overall: PASS", out)
 
+    def test_exit_codes_by_status(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            for name, expected in [("healthy", 0), ("dead_driver", 3),
+                                   ("hung", 3), ("no_nvidia_smi", 4)]:
+                code, _, _ = run("scan", "--snapshot", str(FIX / f"{name}.json"),
+                                 "--out", tmp)
+                self.assertEqual(code, expected, name)
+
     def test_bad_snapshot_gives_clear_error(self):
         with tempfile.TemporaryDirectory() as tmp:
             bad = os.path.join(tmp, "bad.json")
@@ -58,6 +66,46 @@ class ScanAndShow(unittest.TestCase):
                                "--out", tmp)
             self.assertEqual(code, 1)
             self.assertIn("cannot read", err)
+
+    def make_report(self, tmp, mutate):
+        rpt = os.path.join(tmp, "r")
+        run("scan", "--snapshot", str(FIX / "dead_driver.json"), "--out", rpt)
+        path = os.path.join(rpt, os.listdir(rpt)[0])
+        with open(path) as f:
+            data = json.load(f)
+        mutate(data)
+        out = os.path.join(tmp, "hostile.json")
+        Path(out).write_text(json.dumps(data))  # json.dumps escapes surrogates safely
+        return out
+
+    def test_show_neutralizes_terminal_escapes_and_surrogates(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            def hostile(d):
+                d["findings"][0]["title"] = "x\x1b]0;PWNED\x07\x1b[2J"
+                d["findings"][0]["fix"] = ["ok\x1b[8m hidden", "bad \ud800 surrogate"]
+            code, out, _ = run("show", self.make_report(tmp, hostile))
+            self.assertEqual(code, 0)
+            self.assertNotIn("\x1b", out)
+            self.assertNotIn("\x07", out)
+            self.assertIn("\\x1b[8m hidden", out)
+            self.assertIn("\\ud800", out)
+
+    def test_hostile_input_never_gives_a_traceback(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            cases = {
+                "bigint": '{"schema_version": ' + "9" * 5000 + "}",
+                "deep": "[" * 100000,
+                "not-utf8": b"\xff\xfe\x00",
+            }
+            for name, content in cases.items():
+                path = os.path.join(tmp, f"{name}.json")
+                mode = "wb" if isinstance(content, bytes) else "w"
+                with open(path, mode) as f:
+                    f.write(content)
+                for argv in (("scan", "--snapshot", path, "--out", tmp), ("show", path)):
+                    code, _, err = run(*argv)
+                    self.assertEqual(code, 1, (name, argv[0]))
+                    self.assertTrue(err.startswith("error:"), (name, argv[0]))
 
     def test_live_scan_is_flagged_as_not_implemented(self):
         code, _, err = run("scan")

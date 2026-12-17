@@ -94,6 +94,8 @@ def parse_snapshot(data: object) -> Snapshot:
     for ip in ips:
         if not isinstance(ip, str):
             raise SnapshotError(f"invalid host IP {ip!r}")
+        if "%" in ip:  # IPv6 scope ids can contain arbitrary characters
+            raise SnapshotError(f"invalid host IP {ip!r}")
         try:
             ipaddress.ip_address(ip)
         except ValueError:

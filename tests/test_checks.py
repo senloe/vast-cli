@@ -77,6 +77,12 @@ class SnapshotValidation(unittest.TestCase):
             with self.assertRaises(SnapshotError, msg=key):
                 parse_snapshot(d)
 
+    def test_rejects_ipv6_scope_id_with_odd_characters(self):
+        for ip in ("fe80::1%eth0", "fe80::1%\x1b[31mEVIL"):
+            d = copy.deepcopy(self.good()); d["host_ips"] = [ip]
+            with self.assertRaises(SnapshotError, msg=ip):
+                parse_snapshot(d)
+
     def test_rejects_missing_field_and_non_object(self):
         d = self.good(); del d["commands"]
         for bad in (d, [], "x"):
